@@ -1,5 +1,5 @@
-// Service Worker for "For Shajer 🤍" PWA & Miss Counter Notifications
-const CACHE_NAME = 'for-shajer-pwa-v3';
+// Service Worker for "For Shajer 🤍" PWA & Notifications
+const CACHE_NAME = 'for-shajer-pwa-v4';
 const PERMANENT_VAPID_PUBLIC_KEY =
   'BBc9GWO0Kr03FybG8hIgHCplf05rH8_q5Jh-EA59REVXnyVftk_qZ-_RZ7nJJRRCQ5j9S-Mk6Z1lnWow64CDiGw';
 
@@ -124,17 +124,24 @@ self.addEventListener('push', (event) => {
     return;
   }
 
+  const resolvedScene = payload.scene || 'miss_counter';
+  const resolvedUrl =
+    payload.url || (resolvedScene === 'distance' ? '/?scene=distance' : '/?scene=miss_counter');
+  const resolvedTag = payload.stack
+    ? payload.tag || `distance-soul-${payload.eventId || Date.now()}`
+    : payload.tag || 'miss-counter-heartbeat';
+
   const options = {
     body: payload.body,
     icon: '/android-chrome-192x192.png',
     badge: '/favicon-32x32.png',
     vibrate: payload.vibrate || [200, 100, 200, 100, 400],
-    tag: 'miss-counter-heartbeat',
+    tag: resolvedTag,
     renotify: true,
     requireInteraction: false,
     data: {
-      url: payload.url || '/?scene=miss_counter',
-      scene: 'miss_counter',
+      url: resolvedUrl,
+      scene: resolvedScene,
       eventId: payload.eventId
     }
   };
@@ -172,22 +179,29 @@ self.addEventListener('message', (event) => {
   if (!event.data) return;
 
   if (event.data.type === 'SHOW_MISS_NOTIFICATION') {
-    const { title, body, vibrate, url, eventId } = event.data.payload || {};
+    const { title, body, vibrate, url, eventId, stack, tag, scene } = event.data.payload || {};
     if (eventId && markSwEventSeen(eventId)) {
       return;
     }
+
+    const resolvedScene = scene || 'miss_counter';
+    const resolvedUrl =
+      url || (resolvedScene === 'distance' ? '/?scene=distance' : '/?scene=miss_counter');
+    const resolvedTag = stack
+      ? tag || `distance-soul-${eventId || Date.now()}`
+      : tag || 'miss-counter-heartbeat';
 
     const options = {
       body: body || 'Someone just sent a little heartbeat your way 💓',
       icon: '/android-chrome-192x192.png',
       badge: '/favicon-32x32.png',
       vibrate: vibrate || [200, 100, 200, 100, 400],
-      tag: 'miss-counter-heartbeat',
+      tag: resolvedTag,
       renotify: true,
       requireInteraction: false,
       data: {
-        url: url || '/?scene=miss_counter',
-        scene: 'miss_counter',
+        url: resolvedUrl,
+        scene: resolvedScene,
         eventId: eventId || String(Date.now())
       }
     };
@@ -198,17 +212,21 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// Redirect directly to the Miss U Counter when the notification is tapped
+// Redirect directly to the target chapter when the notification is tapped
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/?scene=miss_counter';
+  const notifScene = (event.notification.data && event.notification.data.scene) || 'miss_counter';
+  const targetUrl =
+    (event.notification.data && event.notification.data.url) ||
+    (notifScene === 'distance' ? '/?scene=distance' : '/?scene=miss_counter');
+  const messageType = notifScene === 'distance' ? 'OPEN_DISTANCE' : 'OPEN_MISS_COUNTER';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
           client.postMessage({
-            type: 'OPEN_MISS_COUNTER',
+            type: messageType,
             url: targetUrl
           });
           return client.focus();

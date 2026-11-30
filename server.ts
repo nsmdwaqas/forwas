@@ -6,7 +6,10 @@ import {
   PERMANENT_VAPID_PUBLIC_KEY,
   upsertSubscriptionInSupabase,
   dispatchWebPushToPartnerDevices,
-  getLatestAlertFromSupabase
+  getLatestAlertFromSupabase,
+  dispatchDistanceNotificationToAllDevices,
+  resetDistanceSchedule,
+  checkAndRunHourlyDistanceReminder
 } from './src/lib/pushServerEngine';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -92,6 +95,50 @@ async function startServer() {
     const latestAlert = await getLatestAlertFromSupabase();
     res.json({ latestAlert });
   });
+
+  // 5. Send stacked "the Distance" notification to ALL subscribed devices
+  app.post('/api/push/distance-send', async (req, res) => {
+    try {
+      const { senderDeviceId, eventId, title, body, vibrate, resetSchedule } = req.body || {};
+      const result = await dispatchDistanceNotificationToAllDevices({
+        senderDeviceId,
+        eventId,
+        title,
+        body,
+        vibrate,
+        resetSchedule: Boolean(resetSchedule)
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err as Error)?.message || 'Failed to send distance push' });
+    }
+  });
+
+  // 6. Sync "the Distance" schedule state when Together/Apart toggle changes
+  app.post('/api/push/distance-state', async (req, res) => {
+    try {
+      const isTogether = Boolean(req.body?.isTogether);
+      const schedule = await resetDistanceSchedule(isTogether);
+      res.json({ ok: true, isTogether, schedule });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err as Error)?.message || 'Failed to sync distance schedule' });
+    }
+  });
+
+  // 7. Trigger/check hourly random Distance reminder (also usable by external cron)
+  app.get('/api/push/distance-tick', async (_req, res) => {
+    try {
+      const result = await checkAndRunHourlyDistanceReminder();
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err as Error)?.message || 'Failed to check distance reminder' });
+    }
+  });
+
+  // Background hourly random reminder check every 60 seconds while server is active
+  setInterval(() => {
+    checkAndRunHourlyDistanceReminder().catch(() => {});
+  }, 60 * 1000);
 
   const isProd = process.env.NODE_ENV === 'production';
 

@@ -6,6 +6,9 @@
 [functions]
   node_bundler = "esbuild"
 
+[functions."distance-hourly"]
+  schedule = "*/5 * * * *"
+
 [[redirects]]
   from = "/api/push/*"
   to = "/.netlify/functions/push/:splat"

@@ -43,6 +43,7 @@ import { SceneMoon } from './components/scenes/SceneMoon';
 import { SceneSabKuch } from './components/scenes/SceneSabKuch';
 import { SceneOne } from './components/scenes/SceneOne';
 import { SceneIntense } from './components/scenes/SceneIntense';
+import { SceneDistance } from './components/scenes/SceneDistance';
 import { SceneBookReader } from './components/scenes/SceneBookReader';
 import { trackChapterVisit } from './lib/tracker';
 import { supabase } from './lib/supabase';
@@ -83,6 +84,7 @@ type SceneState =
   | 'intense'
   | 'miss_counter'
   | 'moon'
+  | 'distance'
   | 'recurrence'
   | 'letter'
   | 'timeline'
@@ -101,10 +103,16 @@ type SceneState =
 function getInitialScene(): SceneState {
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('scene') === 'miss_counter') {
+    const requestedScene = params.get('scene');
+    if (requestedScene === 'miss_counter') {
       // Clean URL query param while opening directly into Miss Counter without lockscreen
       window.history.replaceState({}, '', window.location.pathname);
       return 'miss_counter';
+    }
+    if (requestedScene === 'distance') {
+      // Clean URL query param while opening directly into the Distance without lockscreen
+      window.history.replaceState({}, '', window.location.pathname);
+      return 'distance';
     }
   }
   return 'lockscreen';
@@ -146,6 +154,8 @@ export default function App() {
     const handleServiceWorkerMessage = (event: MessageEvent) => {
       if (event.data && event.data.type === 'OPEN_MISS_COUNTER') {
         navigateTo('miss_counter');
+      } else if (event.data && event.data.type === 'OPEN_DISTANCE') {
+        navigateTo('distance');
       }
     };
 
@@ -153,15 +163,15 @@ export default function App() {
       navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
     }
 
-    // Listen to Supabase Realtime broadcast for instant partner miss notifications
+    // Listen to Supabase Realtime broadcast for instant partner miss & distance notifications
     const channel = supabase
       .channel('miss-counter-live-alerts', {
         config: { broadcast: { self: false } }
       })
       .on('broadcast', { event: 'miss-heartbeat' }, ({ payload }) => {
         if (payload) {
-          showLocalPartnerNotification(payload as MissAlertPayload, () => {
-            navigateTo('miss_counter');
+          showLocalPartnerNotification(payload as MissAlertPayload, (targetScene) => {
+            navigateTo(targetScene);
           });
         }
       })
@@ -176,8 +186,8 @@ export default function App() {
           if (data?.latestAlert) {
             const alertAgeMs = Date.now() - new Date(data.latestAlert.createdAt).getTime();
             if (alertAgeMs >= 0 && alertAgeMs < 60 * 1000) {
-              showLocalPartnerNotification(data.latestAlert as MissAlertPayload, () => {
-                navigateTo('miss_counter');
+              showLocalPartnerNotification(data.latestAlert as MissAlertPayload, (targetScene) => {
+                navigateTo(targetScene);
               });
             }
           }
@@ -223,6 +233,7 @@ export default function App() {
       intense: 'theIntense',
       miss_counter: 'MissCounter ',
       moon: 'Moon ',
+      distance: 'Distance',
       letter: 'Letter',
       answers: 'Answers',
       forever: 'Forever',
@@ -322,6 +333,7 @@ export default function App() {
               onIntense={() => navigateTo('intense')}
               onMissCounter={() => navigateTo('miss_counter')}
               onMoon={() => navigateTo('moon')}
+              onDistance={() => navigateTo('distance')}
               onOpenGiftBook={() => navigateTo('book_reader')}
             />
           </PageWrapper>
@@ -360,6 +372,12 @@ export default function App() {
         {scene === 'moon' && (
           <PageWrapper key="scene-moon">
             <SceneMoon onNext={() => navigateTo('finale')} onBack={handleGoBack} />
+          </PageWrapper>
+        )}
+
+        {scene === 'distance' && (
+          <PageWrapper key="scene-distance">
+            <SceneDistance onNext={() => navigateTo('finale')} onBack={handleGoBack} />
           </PageWrapper>
         )}
 

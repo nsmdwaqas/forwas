@@ -39,6 +39,10 @@ export interface LatestAlertEvent {
   vibrate: number[];
   url: string;
   createdAt: string;
+  stack?: boolean;
+  includeSender?: boolean;
+  tag?: string;
+  scene?: 'miss_counter' | 'distance';
 }
 
 export const RANDOM_BODIES = [
@@ -347,6 +351,11 @@ export async function dispatchWebPushToPartnerDevices(params: {
   title?: string;
   body?: string;
   vibrate?: number[];
+  url?: string;
+  scene?: 'miss_counter' | 'distance';
+  stack?: boolean;
+  includeSender?: boolean;
+  tag?: string;
 }): Promise<{
   deliveredCount: number;
   totalOtherDevices: number;
@@ -359,7 +368,12 @@ export async function dispatchWebPushToPartnerDevices(params: {
     eventId,
     title: clientTitle,
     body: clientBody,
-    vibrate: clientVibrate
+    vibrate: clientVibrate,
+    url: clientUrl,
+    scene: clientScene,
+    stack: clientStack,
+    includeSender: clientIncludeSender,
+    tag: clientTag
   } = params;
 
   const generated = buildNotificationPayload(
@@ -369,18 +383,29 @@ export async function dispatchWebPushToPartnerDevices(params: {
     eventId
   );
 
+  const resolvedScene = clientScene || 'miss_counter';
+  const resolvedStack = Boolean(clientStack);
+  const resolvedIncludeSender = Boolean(clientIncludeSender);
+
   const alertPayload: LatestAlertEvent = {
     ...generated,
     title: clientTitle || generated.title,
     body: clientBody || generated.body,
-    vibrate: Array.isArray(clientVibrate) ? clientVibrate : generated.vibrate
+    vibrate: Array.isArray(clientVibrate) ? clientVibrate : generated.vibrate,
+    url: clientUrl || generated.url,
+    scene: resolvedScene,
+    stack: resolvedStack,
+    includeSender: resolvedIncludeSender,
+    tag: clientTag || (resolvedStack ? `distance-soul-${generated.eventId}` : 'miss-counter-heartbeat')
   };
 
   // Persist latest alert in Supabase asynchronously
   saveLatestAlertToSupabase(alertPayload).catch(() => {});
 
   const allSubscriptions = await loadSubscriptionsFromSupabase();
-  const targets = allSubscriptions.filter((sub) => sub.deviceId !== senderDeviceId);
+  const targets = resolvedIncludeSender
+    ? allSubscriptions
+    : allSubscriptions.filter((sub) => sub.deviceId !== senderDeviceId);
 
   const deadEndpoints = new Set<string>();
   let deliveredCount = 0;
@@ -388,14 +413,18 @@ export async function dispatchWebPushToPartnerDevices(params: {
   await Promise.all(
     targets.map(async (target) => {
       try {
+        const pushOptions: webpush.RequestOptions = {
+          TTL: 86400, // 24 hours so locked/sleeping phones receive it immediately on wake
+          urgency: 'high' // High urgency wakes Android Doze mode & iOS lockscreen immediately
+        };
+        // Omit collapse topic when stacking so every reminder appears separately in the tray
+        if (!resolvedStack) {
+          pushOptions.topic = 'miss-counter';
+        }
         await webpush.sendNotification(
           target.subscription,
           JSON.stringify(alertPayload),
-          {
-            TTL: 86400, // 24 hours so locked/sleeping phones receive it immediately on wake
-            urgency: 'high', // High urgency wakes Android Doze mode & iOS lockscreen immediately
-            topic: 'miss-counter'
-          }
+          pushOptions
         );
         deliveredCount++;
       } catch (err: unknown) {
@@ -419,4 +448,206 @@ export async function dispatchWebPushToPartnerDevices(params: {
     totalOtherDevices: targets.length,
     alert: alertPayload
   };
+}
+
+// ============================================================================
+// "THE DISTANCE" — ALL-DEVICE STACKED NOTIFICATIONS & RANDOM HOURLY SCHEDULER
+// ============================================================================
+
+export const DISTANCE_NOTIFICATION_TITLE = "Waqas Shajer aren't apart 💞";
+export const DISTANCE_NOTIFICATION_BODY = 'Their souls are connected ✨';
+const DISTANCE_SCHEDULE_ROW = '_DistanceSchedule_';
+
+interface DistanceScheduleState {
+  nextSendAt: string | null;
+  lastSentAt: string | null;
+}
+
+function computeNextRandomHourlyTimestamp(fromMs: number = Date.now()): string {
+  // Random interval between 40 and 75 minutes (~once every hour at an unpredictable moment)
+  const randomMinutes = 40 + Math.random() * 35;
+  return new Date(fromMs + Math.round(randomMinutes * 60 * 1000)).toISOString();
+}
+
+export async function getDistanceFlagFromSupabase(): Promise<boolean | null> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/Distance?select=*&limit=1`, {
+      headers: supabaseHeaders
+    });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    if (Array.isArray(rows) && rows.length > 0 && typeof rows[0]?.Flag === 'boolean') {
+      return rows[0].Flag;
+    }
+  } catch (err) {
+    console.warn('[DistanceEngine] Error reading Distance.Flag:', err);
+  }
+  return null;
+}
+
+async function loadDistanceSchedule(): Promise<DistanceScheduleState> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/WSStats?Chapter=eq.${DISTANCE_SCHEDULE_ROW}&select=Last_Device`,
+      { headers: supabaseHeaders }
+    );
+    if (res.ok) {
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows[0]?.Last_Device) {
+        const parsed = JSON.parse(rows[0].Last_Device);
+        return {
+          nextSendAt: typeof parsed?.nextSendAt === 'string' ? parsed.nextSendAt : null,
+          lastSentAt: typeof parsed?.lastSentAt === 'string' ? parsed.lastSentAt : null
+        };
+      }
+    }
+  } catch {
+    // ignore parse or network errors
+  }
+  return { nextSendAt: null, lastSentAt: null };
+}
+
+async function saveDistanceSchedule(schedule: DistanceScheduleState): Promise<void> {
+  const serialized = JSON.stringify(schedule);
+  const nowIso = new Date().toISOString();
+  try {
+    const checkRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/WSStats?Chapter=eq.${DISTANCE_SCHEDULE_ROW}&select=Chapter`,
+      { headers: supabaseHeaders }
+    );
+    const existing = checkRes.ok ? await checkRes.json() : [];
+    if (Array.isArray(existing) && existing.length > 0) {
+      await fetch(`${SUPABASE_URL}/rest/v1/WSStats?Chapter=eq.${DISTANCE_SCHEDULE_ROW}`, {
+        method: 'PATCH',
+        headers: supabaseHeaders,
+        body: JSON.stringify({
+          Last_Device: serialized,
+          updated: nowIso
+        })
+      });
+    } else {
+      await fetch(`${SUPABASE_URL}/rest/v1/WSStats`, {
+        method: 'POST',
+        headers: supabaseHeaders,
+        body: JSON.stringify({
+          Chapter: DISTANCE_SCHEDULE_ROW,
+          Last_Device: serialized,
+          count: 1,
+          updated: nowIso
+        })
+      });
+    }
+  } catch (err) {
+    console.warn('[DistanceEngine] Failed to save _DistanceSchedule_:', err);
+  }
+}
+
+export async function resetDistanceSchedule(isTogether: boolean): Promise<DistanceScheduleState> {
+  const schedule: DistanceScheduleState = isTogether
+    ? { nextSendAt: null, lastSentAt: null }
+    : {
+        nextSendAt: computeNextRandomHourlyTimestamp(),
+        lastSentAt: new Date().toISOString()
+      };
+  await saveDistanceSchedule(schedule);
+  return schedule;
+}
+
+export async function dispatchDistanceNotificationToAllDevices(params?: {
+  senderDeviceId?: string;
+  eventId?: string;
+  title?: string;
+  body?: string;
+  vibrate?: number[];
+  resetSchedule?: boolean;
+}): Promise<{
+  deliveredCount: number;
+  totalDevices: number;
+  alert: LatestAlertEvent;
+}> {
+  const eventId =
+    params?.eventId || `dist_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+  const result = await dispatchWebPushToPartnerDevices({
+    senderDeviceId: params?.senderDeviceId || 'distance-scheduler',
+    senderSoul: 'Waqas',
+    isMutualWithin10Mins: false,
+    eventId,
+    title: params?.title || DISTANCE_NOTIFICATION_TITLE,
+    body: params?.body || DISTANCE_NOTIFICATION_BODY,
+    vibrate: params?.vibrate || [180, 90, 180, 90, 320],
+    url: '/?scene=distance',
+    scene: 'distance',
+    stack: true,
+    includeSender: true,
+    tag: `distance-soul-${eventId}`
+  });
+
+  if (params?.resetSchedule) {
+    await resetDistanceSchedule(false);
+  }
+
+  return {
+    deliveredCount: result.deliveredCount,
+    totalDevices: result.totalOtherDevices,
+    alert: result.alert
+  };
+}
+
+let isCheckingDistanceSchedule = false;
+
+export async function checkAndRunHourlyDistanceReminder(): Promise<{
+  sent: boolean;
+  reason: string;
+  deliveredCount?: number;
+  nextSendAt?: string | null;
+}> {
+  if (isCheckingDistanceSchedule) {
+    return { sent: false, reason: 'busy' };
+  }
+  isCheckingDistanceSchedule = true;
+
+  try {
+    const flag = await getDistanceFlagFromSupabase();
+    // Flag === true means Together; only send automatic hourly reminders when Flag === false (Apart)
+    if (flag !== false) {
+      return { sent: false, reason: flag === true ? 'together' : 'unknown_flag' };
+    }
+
+    const schedule = await loadDistanceSchedule();
+    const nowMs = Date.now();
+
+    if (!schedule.nextSendAt) {
+      const initialized = await resetDistanceSchedule(false);
+      return { sent: false, reason: 'initialized', nextSendAt: initialized.nextSendAt };
+    }
+
+    const nextMs = new Date(schedule.nextSendAt).getTime();
+    if (Number.isNaN(nextMs) || nowMs >= nextMs) {
+      // Advance schedule first to guard against concurrent duplicate dispatches
+      const updatedSchedule: DistanceScheduleState = {
+        nextSendAt: computeNextRandomHourlyTimestamp(nowMs),
+        lastSentAt: new Date(nowMs).toISOString()
+      };
+      await saveDistanceSchedule(updatedSchedule);
+
+      const dispatchRes = await dispatchDistanceNotificationToAllDevices({
+        senderDeviceId: 'distance-hourly-auto'
+      });
+
+      return {
+        sent: true,
+        reason: 'dispatched',
+        deliveredCount: dispatchRes.deliveredCount,
+        nextSendAt: updatedSchedule.nextSendAt
+      };
+    }
+
+    return { sent: false, reason: 'not_due_yet', nextSendAt: schedule.nextSendAt };
+  } catch (err) {
+    console.warn('[DistanceEngine] Hourly reminder check error:', err);
+    return { sent: false, reason: 'error' };
+  } finally {
+    isCheckingDistanceSchedule = false;
+  }
 }

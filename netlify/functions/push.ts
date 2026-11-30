@@ -2,7 +2,10 @@ import {
   PERMANENT_VAPID_PUBLIC_KEY,
   upsertSubscriptionInSupabase,
   dispatchWebPushToPartnerDevices,
-  getLatestAlertFromSupabase
+  getLatestAlertFromSupabase,
+  dispatchDistanceNotificationToAllDevices,
+  resetDistanceSchedule,
+  checkAndRunHourlyDistanceReminder
 } from '../../src/lib/pushServerEngine';
 
 interface NetlifyEvent {
@@ -116,6 +119,49 @@ export const handler = async (event: NetlifyEvent) => {
           ok: true,
           ...result
         })
+      };
+    }
+
+    // 5. POST /api/push/distance-send
+    if (event.httpMethod === 'POST' && reqPath.endsWith('/distance-send')) {
+      const parsed = event.body ? JSON.parse(event.body) : {};
+      const result = await dispatchDistanceNotificationToAllDevices({
+        senderDeviceId: parsed.senderDeviceId,
+        eventId: parsed.eventId,
+        title: parsed.title,
+        body: parsed.body,
+        vibrate: parsed.vibrate,
+        resetSchedule: Boolean(parsed.resetSchedule)
+      });
+
+      return {
+        statusCode: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({ ok: true, ...result })
+      };
+    }
+
+    // 6. POST /api/push/distance-state
+    if (event.httpMethod === 'POST' && reqPath.endsWith('/distance-state')) {
+      const parsed = event.body ? JSON.parse(event.body) : {};
+      const isTogether = Boolean(parsed.isTogether);
+      const schedule = await resetDistanceSchedule(isTogether);
+
+      return {
+        statusCode: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({ ok: true, isTogether, schedule })
+      };
+    }
+
+    // 7. GET /api/push/distance-tick
+    if (event.httpMethod === 'GET' && reqPath.endsWith('/distance-tick')) {
+      const result = await checkAndRunHourlyDistanceReminder();
+
+      return {
+        statusCode: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({ ok: true, ...result })
       };
     }
 

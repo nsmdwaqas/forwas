@@ -15,6 +15,10 @@ export interface MissAlertPayload {
   vibrate: number[];
   url: string;
   createdAt: string;
+  stack?: boolean;
+  includeSender?: boolean;
+  tag?: string;
+  scene?: 'miss_counter' | 'distance';
 }
 
 const DEVICE_ID_KEY = 'for_shajer_device_id';
@@ -193,17 +197,24 @@ export function buildClientMissPayload(
 
 export async function showLocalPartnerNotification(
   payload: MissAlertPayload,
-  onNavigateToMissCounter?: () => void
+  onNavigateToScene?: (scene: 'miss_counter' | 'distance') => void
 ): Promise<void> {
   const myDeviceId = getDeviceId();
-  // Never notify the device that pressed the button
-  if (payload.senderDeviceId === myDeviceId) {
+  // Never notify the sender device unless explicitly requested (e.g. Distance all-device alerts)
+  if (!payload.includeSender && payload.senderDeviceId === myDeviceId) {
     return;
   }
   if (hasSeenEvent(payload.eventId)) {
     return;
   }
   markEventSeen(payload.eventId);
+
+  const resolvedScene = payload.scene || 'miss_counter';
+  const resolvedUrl =
+    payload.url || (resolvedScene === 'distance' ? '/?scene=distance' : '/?scene=miss_counter');
+  const resolvedTag = payload.stack
+    ? payload.tag || `distance-soul-${payload.eventId}`
+    : payload.tag || 'miss-counter-heartbeat';
 
   // Trigger physical vibration on recipient device
   if (typeof navigator !== 'undefined' && navigator.vibrate) {
@@ -230,11 +241,11 @@ export async function showLocalPartnerNotification(
         icon: '/android-chrome-192x192.png',
         badge: '/favicon-32x32.png',
         vibrate: payload.vibrate || [200, 100, 200, 100, 400],
-        tag: 'miss-counter-heartbeat',
+        tag: resolvedTag,
         renotify: true,
         data: {
-          url: payload.url || '/?scene=miss_counter',
-          scene: 'miss_counter',
+          url: resolvedUrl,
+          scene: resolvedScene,
           eventId: payload.eventId
         }
       } as NotificationOptions);
@@ -248,15 +259,15 @@ export async function showLocalPartnerNotification(
     const notif = new Notification(payload.title, {
       body: payload.body,
       icon: '/android-chrome-192x192.png',
-      tag: 'miss-counter-heartbeat'
+      tag: resolvedTag
     });
     notif.onclick = () => {
       window.focus();
       notif.close();
-      if (onNavigateToMissCounter) {
-        onNavigateToMissCounter();
+      if (onNavigateToScene) {
+        onNavigateToScene(resolvedScene);
       } else {
-        window.location.href = '/?scene=miss_counter';
+        window.location.href = resolvedUrl;
       }
     };
   } catch (err) {
@@ -319,6 +330,83 @@ export async function triggerPartnerMissNotification(
   }
 
   return payload;
+}
+
+export async function triggerDistanceAllDevicesNotification(options?: {
+  resetSchedule?: boolean;
+}): Promise<{ payload: MissAlertPayload; deliveredCount?: number }> {
+  const senderDeviceId = getDeviceId();
+  const eventId = `dist_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+  const payload: MissAlertPayload = {
+    eventId,
+    senderDeviceId,
+    senderSoul: 'Waqas',
+    title: "Waqas Shajer aren't apart 💞",
+    body: 'Their souls are connected ✨',
+    vibrate: [180, 90, 180, 90, 320],
+    url: '/?scene=distance',
+    scene: 'distance',
+    stack: true,
+    includeSender: true,
+    tag: `distance-soul-${eventId}`,
+    createdAt: new Date().toISOString()
+  };
+
+  // 1. Broadcast via Supabase Realtime so any open devices receive it instantly
+  try {
+    const channel = getOrCreateBroadcastChannel();
+    await channel.send({
+      type: 'broadcast',
+      event: 'miss-heartbeat',
+      payload
+    });
+  } catch (err) {
+    console.warn('[DistancePush] Realtime broadcast error:', err);
+  }
+
+  // 2. Dispatch via Express / Netlify Web Push API to ALL subscribed devices (including sender)
+  let deliveredCount: number | undefined;
+  try {
+    const res = await fetch('/api/push/distance-send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        senderDeviceId: payload.senderDeviceId,
+        eventId: payload.eventId,
+        title: payload.title,
+        body: payload.body,
+        vibrate: payload.vibrate,
+        resetSchedule: Boolean(options?.resetSchedule)
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.deliveredCount === 'number') {
+        deliveredCount = data.deliveredCount;
+      }
+    }
+  } catch (err) {
+    console.warn('[DistancePush] Server push send error:', err);
+  }
+
+  // 3. Ensure the current device also displays the stacked notification immediately if permitted
+  // (deduplicated by eventId if Web Push already delivered it to this device)
+  await showLocalPartnerNotification(payload);
+
+  return { payload, deliveredCount };
+}
+
+export async function syncDistanceScheduleState(isTogether: boolean): Promise<void> {
+  try {
+    await fetch('/api/push/distance-state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isTogether })
+    });
+  } catch {
+    // ignore background sync error
+  }
 }
 
 const PERMANENT_VAPID_PUBLIC_KEY =
