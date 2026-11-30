@@ -29,7 +29,8 @@ import {
   Briefcase,
   FileSignature,
   Moon,
-  Cat
+  Cat,
+  Pause
 } from 'lucide-react';
 import { PWAAndNotifyBar } from '../PWAAndNotifyBar';
 
@@ -141,26 +142,14 @@ export function SceneHub({
   const [isGiftUnlocked] = useState(true);
   const [giftTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
 
-  // Live countdown to 6 Dec 2026, 4:30 PM IST (UTC+05:30)
-  const getLockedTimeRemaining = () => {
-    const targetMs = new Date('2026-12-06T16:30:00+05:30').getTime();
-    const diff = Math.max(0, targetMs - Date.now());
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-    const minutes = Math.floor((diff / (1000 * 60)) % 60);
-    const seconds = Math.floor((diff / 1000) % 60);
-    return { days, hours, minutes, seconds, isComplete: diff === 0 };
+  // Countdown frozen indefinitely at 6 Days 0 Hours 0 Mins 0 Seconds (unlock paused)
+  const lockedCountdown = {
+    days: 6,
+    hours: 0,
+    minutes: 0,
+    seconds: 0,
+    isComplete: false
   };
-
-  const [lockedCountdown, setLockedCountdown] = useState(getLockedTimeRemaining);
-
-  useEffect(() => {
-    setLockedCountdown(getLockedTimeRemaining());
-    const timer = setInterval(() => {
-      setLockedCountdown(getLockedTimeRemaining());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const controls = useAnimation();
   const giftControls = useAnimation();
@@ -384,8 +373,15 @@ export function SceneHub({
                           <motion.div
                             animate={lockedShake ? { rotate: [-15, 15, -10, 10, 0] } : {}}
                             transition={{ duration: 0.4 }}
-                            className="shrink-0"
+                            className="shrink-0 flex items-center gap-1.5"
                           >
+                            <span
+                              title="Unlock paused"
+                              aria-label="Unlock paused"
+                              className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-400/15 border border-rose-300/30"
+                            >
+                              <Pause className="w-2.5 h-2.5 text-rose-200/85 fill-rose-200/85" />
+                            </span>
                             <Lock className="w-4 h-4 sm:w-5 sm:h-5 text-white/60" />
                           </motion.div>
                         </div>
