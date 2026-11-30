@@ -44,6 +44,7 @@ import { SceneSabKuch } from './components/scenes/SceneSabKuch';
 import { SceneOne } from './components/scenes/SceneOne';
 import { SceneIntense } from './components/scenes/SceneIntense';
 import { SceneDistance } from './components/scenes/SceneDistance';
+import { SceneUs } from './components/scenes/SceneUs';
 import { SceneBookReader } from './components/scenes/SceneBookReader';
 import { trackChapterVisit } from './lib/tracker';
 import { supabase } from './lib/supabase';
@@ -85,6 +86,7 @@ type SceneState =
   | 'miss_counter'
   | 'moon'
   | 'distance'
+  | 'us'
   | 'recurrence'
   | 'letter'
   | 'timeline'
@@ -234,6 +236,7 @@ export default function App() {
       miss_counter: 'MissCounter ',
       moon: 'Moon ',
       distance: 'Distance',
+      us: 'theUS',
       letter: 'Letter',
       answers: 'Answers',
       forever: 'Forever',
@@ -334,6 +337,7 @@ export default function App() {
               onMissCounter={() => navigateTo('miss_counter')}
               onMoon={() => navigateTo('moon')}
               onDistance={() => navigateTo('distance')}
+              onUs={() => navigateTo('us')}
               onOpenGiftBook={() => navigateTo('book_reader')}
             />
           </PageWrapper>
@@ -378,6 +382,12 @@ export default function App() {
         {scene === 'distance' && (
           <PageWrapper key="scene-distance">
             <SceneDistance onNext={() => navigateTo('finale')} onBack={handleGoBack} />
+          </PageWrapper>
+        )}
+
+        {scene === 'us' && (
+          <PageWrapper key="scene-us">
+            <SceneUs onNext={() => navigateTo('finale')} onBack={handleGoBack} />
           </PageWrapper>
         )}
 
