@@ -1,6 +1,18 @@
-import React from 'react';
-import { motion } from 'motion/react';
-import { ArrowRight, Video, Heart, Sparkles, Calendar, Clock, PhoneCall, Camera, HeartHandshake } from 'lucide-react';
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  ArrowRight, 
+  Video, 
+  Heart, 
+  Sparkles, 
+  Calendar, 
+  PhoneCall, 
+  Maximize2, 
+  X, 
+  HeartHandshake,
+  Clock
+} from 'lucide-react';
+import callLogsScreenshot from '../../../public/assets/aistudio/VD_Call_7563d5ac.jpeg';
 import { BackButton } from '../BackButton';
 
 interface SceneVideoCallProps {
@@ -8,68 +20,293 @@ interface SceneVideoCallProps {
   onBack?: () => void;
 }
 
-const hapticTap = () => {
-  if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([15, 30, 15]);
-};
-
 export function SceneVideoCall({ onNext, onBack }: SceneVideoCallProps) {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [floatingParticles, setFloatingParticles] = useState<{ id: number; x: number; y: number; text: string }[]>([]);
+
+  const hapticTap = (type: 'light' | 'heart' = 'light') => {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      if (type === 'heart') {
+        navigator.vibrate([25, 45, 30, 60]);
+      } else {
+        navigator.vibrate([15, 30, 15]);
+      }
+    }
+  };
+
+  const triggerReaction = (e: React.MouseEvent) => {
+    hapticTap('heart');
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const emojis = ['❤️', '💍', '✨', '🤍', '🌸'];
+    const newItems = emojis.map((emoji, idx) => ({
+      id: Date.now() + idx,
+      x: x + (Math.random() * 60 - 30),
+      y: y + (Math.random() * 30 - 15),
+      text: emoji
+    }));
+
+    setFloatingParticles(prev => [...prev, ...newItems]);
+    setLiked(prev => !prev);
+
+    setTimeout(() => {
+      setFloatingParticles(prev => prev.filter(item => !newItems.some(n => n.id === item.id)));
+    }, 1500);
+  };
+
   return (
     <div className="flex flex-col items-center justify-start md:justify-center w-full max-w-3xl mx-auto text-center px-2 sm:px-4 md:px-8 py-2 sm:py-3 md:py-4 h-full my-auto">
-      <div className="glass-panel w-full p-3 sm:p-5 md:p-8 relative flex flex-col h-[90vh] sm:h-[86vh] max-h-[92vh] overflow-hidden">
+      <div 
+        className="glass-panel w-full p-3.5 sm:p-5 md:p-8 relative flex flex-col h-[90vh] sm:h-[86vh] max-h-[92vh] overflow-hidden"
+      >
         <BackButton onBack={onBack} />
-        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} className="flex flex-col items-center shrink-0 mb-2 sm:mb-3">
-          <div className="relative inline-flex items-center justify-center mb-1">
-            <Video className="w-7 h-7 sm:w-9 sm:h-9 text-gold-light drop-shadow-[0_0_12px_rgba(232,180,200,0.8)]" />
-            <motion.div className="absolute -top-1 -right-2" animate={{ scale: [1, 1.25, 1], rotate: [0, 15, -15, 0] }} transition={{ repeat: Infinity, duration: 3 }}>
-              <Sparkles className="w-3.5 h-3.5 text-white" />
-            </motion.div>
-          </div>
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-heading text-white text-shadow-elegant shimmer-text tracking-[0.16em] uppercase">THE VIDEO CALL</h1>
-          <p className="font-heading italic text-white/90 text-xs sm:text-sm mt-0.5 tracking-wide">24 November 2026 • The first time our eyes met through a screen</p>
-        </motion.div>
-
-        <div className="flex-1 min-h-0 overflow-y-auto px-1 sm:px-3 custom-scrollbar scroll-smooth flex flex-col gap-3.5 sm:gap-4 py-1 touch-pan-y overscroll-contain text-left" style={{ WebkitOverflowScrolling: 'touch' }}>
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.7 }} className="w-full bg-white/5 border border-white/15 rounded-2xl p-3.5 sm:p-4 backdrop-blur-sm shadow-md shrink-0">
-            <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-              <span className="flex items-center gap-1.5 text-xs text-gold-light font-medium"><Calendar className="w-4 h-4" /> A date we will keep</span>
-              <span className="text-[11px] text-white/70 font-mono">24 Nov 2026</span>
-            </div>
-            <p className="font-sans text-sm sm:text-base text-white/95 leading-relaxed">We had planned to call, but just as the moment arrived, a guest came to your home. So we postponed it—not the wish, only the time. Later that day, when you messaged that you were free, WhatsApp finally brought us face to face.</p>
-            <p className="font-sans text-sm sm:text-base text-white font-medium italic mt-2 leading-relaxed">“The wait was only a few hours. The feeling had been waiting much longer.”</p>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.7 }} className="w-full bg-white/5 border border-white/15 rounded-2xl p-3.5 sm:p-4 shrink-0">
-            <div className="flex items-center gap-2 text-gold-light text-xs font-medium mb-2"><PhoneCall className="w-4 h-4" /> Three little calls, one unforgettable moment</div>
-            <div className="space-y-3">
-              <div className="flex gap-3"><span className="shrink-0 w-7 h-7 rounded-full bg-white/10 text-gold-light flex items-center justify-center text-xs font-semibold">1</span><div><h3 className="text-sm sm:text-base text-white font-semibold">A Salaam, then silence</h3><p className="text-xs sm:text-sm text-white/80 leading-relaxed mt-0.5">Our first video call was brief. We said Salaam, and then the call disconnected—by accident, by nerves, or for a reason we still cannot explain. Two genuine souls, perhaps a little nervous, suddenly left wondering what had happened.</p></div></div>
-              <div className="flex gap-3"><span className="shrink-0 w-7 h-7 rounded-full bg-white/10 text-gold-light flex items-center justify-center text-xs font-semibold">2</span><div><h3 className="text-sm sm:text-base text-white font-semibold">A memory worth keeping</h3><p className="text-xs sm:text-sm text-white/80 leading-relaxed mt-0.5">We called back and captured a screenshot together. A tiny keepsake from a moment neither of us wanted to lose.</p></div></div>
-              <div className="flex gap-3"><span className="shrink-0 w-7 h-7 rounded-full bg-white/10 text-gold-light flex items-center justify-center text-xs font-semibold">3</span><div><h3 className="text-sm sm:text-base text-white font-semibold">Just one more look</h3><p className="text-xs sm:text-sm text-white/80 leading-relaxed mt-0.5">We called a third time, just to take one proper picture. All three calls happened within minutes. Maybe we kept finding reasons to call again because neither heart was ready to end its first chance to see the other.</p></div></div>
-            </div>
-          </motion.div>
-
-          <motion.a href="https://drive.google.com/drive/folders/1zoKvEWVvr3jpErzSjI2q-vURzDzSvTz0?usp=sharing" target="_blank" rel="noreferrer" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.35, duration: 0.7 }} className="w-full rounded-2xl border border-white/20 bg-black/35 p-5 sm:p-7 flex flex-col items-center justify-center gap-3 text-center shadow-2xl shrink-0 hover:bg-white/10 transition-colors">
-            <Camera className="w-9 h-9 sm:w-11 sm:h-11 text-gold-light" />
-            <span className="font-heading text-base sm:text-lg text-white font-semibold">The original call-log memory</span>
-            <span className="text-xs sm:text-sm text-white/75 leading-relaxed">Open the shared folder to see the real screenshot and keep this moment just as it happened.</span>
-            <span className="inline-flex items-center gap-2 text-xs sm:text-sm text-gold-light underline underline-offset-4">View the memory folder <ArrowRight className="w-4 h-4" /></span>
-          </motion.a>
-          <p className="text-[11px] sm:text-xs text-white/60 text-center italic">Three video calls. One ordinary call. A whole world inside a few minutes.</p>
-
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.7 }} className="w-full bg-gradient-to-br from-rose-500/15 to-white/5 border border-gold-light/25 rounded-2xl p-4 sm:p-5 text-center shrink-0">
-            <HeartHandshake className="w-6 h-6 text-gold-light mx-auto mb-2" />
-            <p className="text-[10px] sm:text-xs uppercase tracking-[0.18em] text-gold-light font-semibold mb-2">The moment I will replay forever</p>
-            <p className="font-heading text-base sm:text-lg text-white leading-relaxed">And then, on that third call, looking into each other's eyes, we said those three words for the first time face to face: “I love you.”</p>
-            <p className="text-sm sm:text-base text-white/85 leading-relaxed mt-3">You started blushing. I acted as though I hadn't heard you—not because I missed a word, but because I wanted to hear your voice say it once again. So you said it twice. I heard you the first time, jaan. I just wanted to live that little moment twice.</p>
-            <p className="font-heading italic text-white mt-3">Some firsts are not measured in minutes. They are measured in how often the heart returns to them. <Heart className="inline w-4 h-4 text-rose-300" fill="currentColor" /></p>
-          </motion.div>
+        {/* Subtle Watermark */}
+        <div className="absolute inset-0 flex items-center justify-center opacity-5 pointer-events-none">
+          <Video className="w-80 h-80 text-rose-400" />
         </div>
 
-        <motion.div className="shrink-0 mt-2 sm:mt-3 pt-2 border-t border-white/10" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.8 }}>
-          <motion.button onClick={() => { hapticTap(); onNext(); }} className="px-6 py-2.5 sm:px-8 sm:py-3.5 glass-button text-white rounded-full font-medium text-sm sm:text-base md:text-lg transition-all inline-flex items-center gap-2 min-h-[44px]" whileHover={{ scale: 1.05, boxShadow: "0 0 25px rgba(255,255,255,0.4)" }} whileTap={{ scale: 0.98, boxShadow: "0 0 40px rgba(255,255,255,0.8)" }}>
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8 }}
+          className="flex flex-col items-center shrink-0 mb-2 sm:mb-3 relative z-10"
+        >
+          <div className="relative inline-flex items-center justify-center mb-1">
+            <Video className="w-7 h-7 sm:w-9 sm:h-9 text-rose-300 drop-shadow-[0_0_12px_rgba(244,63,94,0.8)]" />
+            <motion.div
+              className="absolute -top-1 -right-1"
+              animate={{ scale: [1, 1.25, 1], rotate: [0, 15, -15, 0] }}
+              transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.9)]" />
+            </motion.div>
+          </div>
+
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-heading text-white text-shadow-elegant shimmer-text tracking-[0.2em] uppercase">
+            THE VIDEO CALL
+          </h1>
+          <p className="font-heading italic text-white/95 text-xs sm:text-sm mt-0.5 tracking-wide drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
+            24 November 2026 • The First Time Our Eyes Met Through a Screen
+          </p>
+        </motion.div>
+
+        {/* Scrollable Container with Smooth Mobile Scrolling */}
+        <div 
+          className="flex-1 min-h-0 overflow-y-auto px-1 sm:px-3 custom-scrollbar scroll-smooth flex flex-col gap-3.5 sm:gap-4 py-1 touch-pan-y overscroll-contain text-left relative z-10"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
+
+          {/* Context Badges Bar */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1, duration: 0.6 }}
+            className="flex items-center justify-between border-b border-white/15 pb-2.5 flex-wrap gap-2 shrink-0"
+          >
+            <div className="inline-flex items-center gap-2 bg-rose-500/25 px-3 py-1.5 rounded-full border border-rose-400/50 shadow-sm">
+              <Calendar className="w-4 h-4 text-rose-300 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-white tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                A Date We Will Keep • 24 Nov 2026
+              </span>
+            </div>
+
+            <div className="bg-black/50 px-3 py-1.5 rounded-full border border-white/20 text-xs text-white/95 font-mono drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+              8:39 PM • 8:41 PM • 8:45 PM
+            </div>
+          </motion.div>
+
+          {/* Screenshot Showcase Card */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.2, duration: 0.6 }}
+            className="shrink-0 w-full rounded-2xl overflow-hidden shadow-xl border border-white/25 bg-black/85 backdrop-blur-md group cursor-pointer"
+            onClick={() => {
+              hapticTap('light');
+              setIsModalOpen(true);
+            }}
+          >
+            <div className="p-2 sm:p-3 bg-zinc-950 flex flex-col items-center justify-center">
+              <img 
+                src={callLogsScreenshot} 
+                alt="Video Call Logs Screenshot"
+                className="w-full h-auto max-h-[220px] sm:max-h-[260px] object-contain rounded-xl block mx-auto transition-transform duration-300 group-hover:scale-[1.01]"
+              />
+            </div>
+            <div className="px-3.5 py-2 bg-white/5 border-t border-white/10 flex items-center justify-between text-xs text-white/90">
+              <span className="text-rose-300 font-semibold flex items-center gap-1.5">
+                <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" />
+                <span>&ldquo;ruhi.. 🤍&rdquo; • Call Logs Evidence</span>
+              </span>
+              <span className="text-gold-light text-[11px] flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
+                <Maximize2 className="w-3 h-3" />
+                <span>Tap to view full logs</span>
+              </span>
+            </div>
+          </motion.div>
+
+          {/* The Story Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3, duration: 0.7 }}
+            className="shrink-0 w-full bg-gradient-to-br from-rose-950/40 via-black/50 to-purple-950/40 border border-rose-400/25 rounded-2xl p-4 sm:p-5 backdrop-blur-md shadow-md flex flex-col gap-3"
+          >
+            <div className="flex items-center gap-2 border-b border-white/15 pb-2">
+              <Clock className="w-4 h-4 text-rose-300 shrink-0" />
+              <span className="text-xs sm:text-sm text-rose-200 font-bold drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                The Evening Our Faces Met Across the Distance
+              </span>
+            </div>
+
+            <p className="text-xs sm:text-sm text-white/95 leading-relaxed font-sans">
+              We had planned our first video call earlier that day, but just as the moment arrived, a guest unexpectedly came to your home. We postponed it — not our wish, only the time. Later that evening, when you messaged that you were finally free, WhatsApp brought our faces together for the very first time.
+            </p>
+
+            <p className="text-xs sm:text-sm text-white/95 leading-relaxed font-sans">
+              As seen in our recent logs at <span className="text-rose-300 font-medium">8:39 PM, 8:41 PM, and 8:45 PM</span>, our first video interaction wasn&apos;t just one call — it was a sequence of three sweet attempts. The first call disconnected almost instantly, whether from sudden nerves or a mystery neither of us could explain. We called back immediately to save a screenshot keepsake, and then a third time just to take one proper picture together.
+            </p>
+
+            <div className="p-3.5 rounded-xl bg-white/10 border border-white/15 text-xs sm:text-sm text-purple-100 font-serif italic text-center leading-relaxed">
+              <span className="text-rose-300 font-semibold block mb-0.5 not-italic">
+                &ldquo;I love you...&rdquo;
+              </span>
+              &ldquo;And on that third call, looking into each other&apos;s eyes, we said those three words for the first time face to face. You started blushing. I acted as though I hadn&apos;t heard you — not because I missed a word, but because I wanted to hear your voice say it once again. So you said it twice. I heard you the first time, jaan. I just wanted to live that little moment twice.&rdquo;
+            </div>
+          </motion.div>
+
+          {/* Poetic Reflection Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4, duration: 0.7 }}
+            className="shrink-0 w-full bg-gradient-to-r from-purple-500/20 via-rose-500/15 to-purple-500/20 border border-purple-300/40 rounded-2xl p-4 sm:p-5 backdrop-blur-md shadow-lg text-center"
+          >
+            <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-rose-500/30 text-rose-200 mb-2">
+              <HeartHandshake className="w-4 h-4" />
+            </div>
+            <h3 className="font-heading text-white text-base sm:text-lg mb-1 tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+              Some Firsts Are Meant to Be Repeated
+            </h3>
+            <p className="text-xs sm:text-sm text-purple-100/95 leading-relaxed max-w-lg mx-auto italic font-serif">
+              &ldquo;Three video calls within minutes of each other. Neither heart was ready to end its first chance to see the other. Some moments are simply too precious to let happen only once.&rdquo;
+            </p>
+
+            {/* Interactive Love Reaction */}
+            <div className="mt-3.5 pt-2.5 border-t border-white/15 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={triggerReaction}
+                className={`px-4 py-2 rounded-full text-xs sm:text-sm transition-all flex items-center gap-1.5 cursor-pointer ${
+                  liked 
+                    ? 'bg-rose-500/40 text-rose-100 border border-rose-400/60 shadow-[0_0_15px_rgba(244,63,94,0.4)] font-medium' 
+                    : 'bg-white/15 hover:bg-white/20 text-white border border-white/25'
+                }`}
+              >
+                <span>Seen in our eyes ❤️✨</span>
+                <span className="text-[11px] text-white/80">
+                  {liked ? '(replayed forever)' : '(tap to feel)'}
+                </span>
+              </button>
+            </div>
+          </motion.div>
+
+        </div>
+
+        {/* Floating Particles Effect */}
+        {floatingParticles.map(item => (
+          <motion.div
+            key={item.id}
+            initial={{ opacity: 1, scale: 0.5, y: 0 }}
+            animate={{ opacity: 0, scale: 1.8, y: -70 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1.2, ease: "easeOut" }}
+            className="absolute pointer-events-none z-50 text-2xl select-none"
+            style={{ left: item.x, top: item.y }}
+          >
+            {item.text}
+          </motion.div>
+        ))}
+
+        {/* Bottom Navigation: Continue to Promise */}
+        <motion.div
+          className="shrink-0 mt-2 sm:mt-3 pt-1 border-t border-white/10 relative z-10"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5, duration: 0.8 }}
+        >
+          <motion.button
+            onClick={() => {
+              hapticTap();
+              onNext();
+            }}
+            className="px-6 py-2.5 sm:px-8 sm:py-3.5 glass-button text-white rounded-full font-medium text-sm sm:text-base md:text-lg transition-all inline-flex items-center gap-2 min-h-[44px]"
+            whileHover={{ scale: 1.05, boxShadow: "0 0 25px rgba(255,255,255,0.4)" }}
+            whileTap={{ scale: 0.98, boxShadow: "0 0 40px rgba(255,255,255,0.8)" }}
+          >
             Continue to Promise <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" />
           </motion.button>
         </motion.div>
+
       </div>
+
+      {/* Fullscreen Lightbox Modal for Video Call Screenshot */}
+      <AnimatePresence>
+        {isModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-4 touch-none"
+            onClick={() => {
+              hapticTap('light');
+              setIsModalOpen(false);
+            }}
+          >
+            {/* Close Button */}
+            <button
+              onClick={() => {
+                hapticTap('light');
+                setIsModalOpen(false);
+              }}
+              className="absolute top-4 right-4 z-50 p-2.5 rounded-full bg-white/20 text-white hover:bg-white/30 backdrop-blur-md transition-all cursor-pointer"
+              aria-label="Close screenshot preview"
+            >
+              <X className="w-6 h-6" />
+            </button>
+
+            {/* Modal Image Card */}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              className="relative max-w-sm sm:max-w-md w-full max-h-[85vh] rounded-3xl overflow-hidden shadow-2xl border-2 border-white/25 bg-black flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-full flex-1 overflow-auto flex items-center justify-center p-2">
+                <img 
+                  src={callLogsScreenshot} 
+                  alt="Full Video Call Logs Screenshot" 
+                  className="w-full h-auto max-h-[72vh] object-contain rounded-2xl block mx-auto"
+                />
+              </div>
+              <div className="p-3 bg-zinc-950 border-t border-white/10 text-center shrink-0">
+                <p className="text-white text-xs sm:text-sm font-medium">
+                  &ldquo;ruhi.. 🤍&rdquo; • Call Logs (8:39 PM, 8:41 PM, 8:45 PM)
+                </p>
+                <p className="text-white/70 text-[11px] mt-0.5 font-mono">
+                  24 Nov 2026 • The Video Call
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
