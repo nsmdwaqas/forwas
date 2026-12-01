@@ -12,18 +12,12 @@ import {
 import { BackButton } from '../BackButton';
 import { kittenAudio } from '../../lib/kittenAudio';
 import {
-  mountKittenSpatial3D,
+  mountKittenSanctuary3D,
   type ISTSkyPhase,
-  type KittenInteractionEvent,
+  type KittenSanctuaryController,
   type KittenSceneMode,
-  type KittenSpatial3DController
-} from '../../lib/kittenSpatial3D';
-
-import kittensDayImg from '../../assets/images/us_kittens_day_1796067770282.jpg';
-import kittensNightImg from '../../assets/images/us_kittens_night_1796067774759.jpg';
-import kittensKissImg from '../../assets/images/us_kittens_kiss_1796067776751.jpg';
-import kittensHugImg from '../../assets/images/us_kittens_hug_1796067778372.jpg';
-import kittensSleepImg from '../../assets/images/us_kittens_sleep_1796067780245.jpg';
+  type KittenTapEvent
+} from '../../lib/kittenSanctuary3D';
 
 interface SceneUsProps {
   onNext: () => void;
@@ -34,6 +28,7 @@ interface ISTTimeInfo {
   formattedTime: string;
   phase: ISTSkyPhase;
   phaseLabel: string;
+  sunProgress: number;
 }
 
 interface WhisperBubble {
@@ -55,12 +50,6 @@ const WAQAS_BODY_WHISPERS = [
   'Meow~ Save a warm hug for me too.'
 ];
 
-const WAQAS_RUB_WHISPERS = [
-  'Mmm... keep petting me like that, I never want to move.',
-  'Closing my eyes just to feel your warmth...',
-  'Softest purrs only for my Shajer.'
-];
-
 const SHAJER_HEAD_WHISPERS = [
   'Shy purrs... you always know how to make me blush.',
   'Safe, warm, and happiest right here with you.',
@@ -72,12 +61,6 @@ const SHAJER_BODY_WHISPERS = [
   'Meow~ Stop making me blush like that!',
   'A tiny happy bounce just for you.',
   'Hold me close and never let go.'
-];
-
-const SHAJER_RUB_WHISPERS = [
-  'Hehe... my cheeks are turning pink already.',
-  'Purring right into your hand, Waqas...',
-  'This feels like home.'
 ];
 
 const SLEEPY_WHISPERS = [
@@ -148,10 +131,13 @@ function computeCurrentIST(): ISTTimeInfo {
     phaseLabel = 'Golden Sunset';
   } else {
     phase = 'night';
-    phaseLabel = 'Starry Night';
+    phaseLabel = 'Moonlit Night';
   }
 
-  return { formattedTime, phase, phaseLabel };
+  // Sun arc progress across 5:30 AM -> 7:00 PM IST
+  const sunProgress = Math.max(0, Math.min(1, (decimalHour - 5.5) / 13.5));
+
+  return { formattedTime, phase, phaseLabel, sunProgress };
 }
 
 function pickRandom(list: string[]): string {
@@ -160,7 +146,7 @@ function pickRandom(list: string[]): string {
 
 export function SceneUs({ onNext, onBack }: SceneUsProps) {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
-  const controllerRef = useRef<KittenSpatial3DController | null>(null);
+  const controllerRef = useRef<KittenSanctuaryController | null>(null);
   const actionResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const whisperTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -190,8 +176,8 @@ export function SceneUs({ onNext, onBack }: SceneUsProps) {
     }, durationMs);
   }, []);
 
-  const handle3DInteract = useCallback(
-    (event: KittenInteractionEvent) => {
+  const handleKittenTap = useCallback(
+    (event: KittenTapEvent) => {
       setHasInteracted(true);
       const isWaqas = event.kitten === 'waqas';
       const speaker = isWaqas ? 'Waqas' : 'Shajer';
@@ -217,20 +203,9 @@ export function SceneUs({ onNext, onBack }: SceneUsProps) {
         return;
       }
 
-      if (event.type === 'rub') {
-        hapticTap('light');
-        kittenAudio.playPurr(1.35);
-        showWhisper(
-          speaker,
-          pickRandom(isWaqas ? WAQAS_RUB_WHISPERS : SHAJER_RUB_WHISPERS),
-          3200
-        );
-        return;
-      }
-
       if (event.zone === 'head') {
         hapticTap('heart');
-        kittenAudio.playPurr(1.15);
+        kittenAudio.playPurr(1.2);
         showWhisper(speaker, pickRandom(isWaqas ? WAQAS_HEAD_WHISPERS : SHAJER_HEAD_WHISPERS));
       } else {
         hapticTap('light');
@@ -241,27 +216,21 @@ export function SceneUs({ onNext, onBack }: SceneUsProps) {
     [hapticTap, showWhisper]
   );
 
-  // Mount Three.js WebGL 3D Spatial Sanctuary Engine once
-  const handleInteractRef = useRef(handle3DInteract);
-  handleInteractRef.current = handle3DInteract;
+  const handleTapRef = useRef(handleKittenTap);
+  handleTapRef.current = handleKittenTap;
 
+  // Mount Three.js 3D Kitten Bedroom Sanctuary once
   useEffect(() => {
     const mountEl = canvasMountRef.current;
     if (!mountEl) return;
 
     const initialIst = computeCurrentIST();
-    const ctrl = mountKittenSpatial3D({
+    const ctrl = mountKittenSanctuary3D({
       container: mountEl,
-      textures: {
-        day: kittensDayImg,
-        night: kittensNightImg,
-        kiss: kittensKissImg,
-        hug: kittensHugImg,
-        sleep: kittensSleepImg
-      },
       initialMode: 'idle',
       initialSkyPhase: initialIst.phase,
-      onInteract: (evt) => handleInteractRef.current(evt),
+      initialSunProgress: initialIst.sunProgress,
+      onTapKitten: (evt) => handleTapRef.current(evt),
       onReady: () => setWebglReady(true)
     });
 
@@ -286,12 +255,12 @@ export function SceneUs({ onNext, onBack }: SceneUsProps) {
     };
   }, []);
 
-  // Sync real-time IST sky lighting phase to WebGL shader
+  // Sync live IST sky phase & sun arc to 3D bedroom window
   useEffect(() => {
-    controllerRef.current?.setSkyPhase(istInfo.phase);
-  }, [istInfo.phase]);
+    controllerRef.current?.setSkyState(istInfo.phase, istInfo.sunProgress);
+  }, [istInfo.phase, istInfo.sunProgress]);
 
-  // Sync active mode (idle / kiss / hug / sleep) to WebGL shader
+  // Sync active mode (idle / kiss / hug / sleep) to 3D kitten rigs
   useEffect(() => {
     controllerRef.current?.setMode(activeMode);
   }, [activeMode]);
@@ -309,13 +278,13 @@ export function SceneUs({ onNext, onBack }: SceneUsProps) {
 
     if (mode === 'kiss') {
       kittenAudio.playKiss();
-      showWhisper('Waqas & Shajer', pickRandom(KISS_WHISPERS), 4100);
+      showWhisper('Waqas & Shajer', pickRandom(KISS_WHISPERS), 3900);
     } else {
       kittenAudio.playHug();
       showWhisper('Waqas & Shajer', pickRandom(HUG_WHISPERS), 4400);
     }
 
-    const duration = mode === 'kiss' ? 4300 : 4700;
+    const duration = mode === 'kiss' ? 3800 : 4400;
     actionResetTimerRef.current = setTimeout(() => {
       setActiveMode('idle');
     }, duration);
@@ -351,19 +320,7 @@ export function SceneUs({ onNext, onBack }: SceneUsProps) {
     });
   };
 
-  const isNightIST = istInfo.phase === 'night';
   const isSleeping = activeMode === 'sleep';
-
-  const fallbackImgSrc =
-    activeMode === 'kiss'
-      ? kittensKissImg
-      : activeMode === 'hug'
-      ? kittensHugImg
-      : activeMode === 'sleep'
-      ? kittensSleepImg
-      : isNightIST
-      ? kittensNightImg
-      : kittensDayImg;
 
   return (
     <div className="w-full max-w-xl mx-auto px-2 sm:px-4">
@@ -389,48 +346,30 @@ export function SceneUs({ onNext, onBack }: SceneUsProps) {
           </div>
         </motion.div>
 
-        {/* True Three.js WebGL 3D Spatial Depth-Sculpted & Live-Animated Sanctuary */}
+        {/* Full-3D Interactive Bedroom Sanctuary Canvas */}
         <div className="flex-1 min-h-0 w-full flex items-center justify-center">
           <div
-            className="relative w-full h-full max-w-[460px] rounded-[24px] overflow-hidden border border-white/30 bg-[#190c1a] shadow-[0_18px_48px_rgba(0,0,0,0.52)] select-none cursor-grab active:cursor-grabbing"
-            aria-label="Interactive 3D romantic bedroom with animated kittens Waqas and Shajer"
+            className="relative w-full h-full rounded-[24px] overflow-hidden border border-white/25 bg-[#1b0e1e] shadow-[0_18px_48px_rgba(0,0,0,0.52)] select-none cursor-grab active:cursor-grabbing"
+            aria-label="Interactive 3D romantic bedroom with Waqas and Shajer kittens"
           >
-            {/* Dedicated Isolated WebGL Mount Target */}
+            {/* Dedicated Isolated WebGL Mount Container */}
             {!webglFallback && (
               <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
             )}
 
-            {/* Instant First-Paint Poster / Graceful Fallback when WebGL Unavailable */}
+            {/* Loading Veil / Graceful Fallback */}
             {(!webglReady || webglFallback) && (
-              <img
-                src={fallbackImgSrc}
-                alt="Waqas and Shajer kittens in their romantic Parisian bedroom"
-                draggable={false}
-                referrerPolicy="no-referrer"
-                onClick={
-                  webglFallback
-                    ? () =>
-                        handle3DInteract({
-                          type: 'tap',
-                          kitten: Math.random() > 0.5 ? 'waqas' : 'shajer',
-                          zone: 'head',
-                          mode: activeMode
-                        })
-                    : undefined
-                }
-                className={`absolute inset-0 w-full h-full object-cover object-center ${
-                  webglFallback ? 'cursor-pointer' : 'pointer-events-none'
-                }`}
-              />
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#2b1530] to-[#170b1a] text-white/85 px-6 text-center">
+                <p className="font-heading text-xl text-rose-100">Waqas &amp; Shajer</p>
+                <p className="text-xs text-white/70 mt-1">
+                  {webglFallback
+                    ? '3D view is unavailable on this browser.'
+                    : 'Opening their cozy bedroom...'}
+                </p>
+              </div>
             )}
 
-            {/* Subtle Bottom Gradient Scrim for Caption Legibility */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 via-black/20 to-transparent"
-            />
-
-            {/* Transient Romantic Whisper Bubble (Crisp Solid Surface Over WebGL, Zero Blur) */}
+            {/* Transient Romantic Whisper Bubble (Solid Surface Over WebGL, Zero Blur) */}
             <AnimatePresence>
               {whisper && (
                 <motion.div
@@ -454,13 +393,13 @@ export function SceneUs({ onNext, onBack }: SceneUsProps) {
             {/* Clean Bottom Interactive Cue */}
             <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1 rounded-full bg-[#190c1a]/88 border border-white/20 text-[10px] sm:text-[11px] text-white/95 font-medium whitespace-nowrap">
               {!hasInteracted
-                ? 'Tap or rub Waqas & Shajer · Drag room for 3D view'
+                ? 'Drag to look around · Tap Waqas or Shajer'
                 : activeMode === 'kiss'
                 ? 'A tender kiss just for us'
                 : activeMode === 'hug'
                 ? 'Warmest hug together'
                 : isSleeping
-                ? 'Fast asleep cheek to cheek'
+                ? 'Curled up asleep together'
                 : 'Waqas (left) · Shajer (right)'}
             </div>
           </div>
