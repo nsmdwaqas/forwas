@@ -70,6 +70,7 @@ interface SceneHubProps {
   onSabKuch: () => void;
   onOne: () => void;
   onIntense: () => void;
+  onMoreExtreme: () => void;
   onDistance: () => void;
   onUs: () => void;
   onOpenGiftBook?: () => void;
@@ -112,6 +113,7 @@ export function SceneHub({
   onSabKuch,
   onOne,
   onIntense,
+  onMoreExtreme,
   onDistance,
   onUs,
   onOpenGiftBook
@@ -605,6 +607,20 @@ export function SceneHub({
                     >
                       <span>the Intense</span>
                       <Flame className="w-5 h-5 text-rose-300 group-hover:scale-110 transition-transform drop-shadow-[0_0_8px_rgba(244,63,94,0.7)]" />
+                    </motion.button>
+
+                    {/* the More Extreme */}
+                    <motion.button
+                      onClick={() => {
+                        hapticTap();
+                        onMoreExtreme();
+                      }}
+                      className="w-full px-5 py-3.5 sm:px-6 sm:py-4 glass-button text-white rounded-2xl font-medium text-base sm:text-lg transition-all flex items-center justify-between group min-h-[44px]"
+                      whileHover={{ scale: 1.02, boxShadow: "0 0 25px rgba(255,255,255,0.4)" }}
+                      whileTap={{ scale: 0.98, boxShadow: '0 0 40px rgba(255,255,255,0.8)' }}
+                    >
+                      <span>the More Extreme</span>
+                      <Flame className="w-5 h-5 text-rose-300 group-hover:scale-110 transition-transform drop-shadow-[0_0_8px_rgba(244,63,94,0.75)]" />
                     </motion.button>
                   </>
                 )}

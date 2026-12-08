@@ -202,6 +202,11 @@ const timelineData: TimelineEvent[] = [
     description: "We had planned our first video call, but right at that moment a guest arrived at your home. We promised each other we would try again later that day. When you finally messaged that you were free, WhatsApp brought our faces together for the first time. The first call lasted only a little while: we exchanged Salaam, and then—whether from nerves or some mystery neither of us could explain—the call disconnected. We called again, this time saving a screenshot as a little keepsake, then called a third time just to take one proper picture. It was only minutes between those calls, but neither heart seemed ready to say goodbye. And on that third call, looking into each other's eyes, we said I love you for the first time face to face. You blushed. I pretended I hadn't heard you, just so I could hear you say it once more. You said it twice. I heard every bit of it. Some moments are too precious to let happen only once."
   },
   {
+    date: "08 Dec 2026 | 1:00 AM",
+    title: "The More Extreme (Her Shyest Yes)",
+    description: "During a late-night phone call after I teased her with a sweet reel, I told her real love knows no limits. When I asked my shy, modest girl to pick between No Extreme, Extreme, and More Extreme, she blushed and whispered softly: 'I love you, so I pick Option C — More Extreme.' A moment of pure love with zero walls between us."
+  },
+  {
     date: "Today",
     title: "Still Writing",
     description: "One month in, and it already feels bigger than that. More memories coming — starting with 31st December.",

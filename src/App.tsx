@@ -43,6 +43,7 @@ import { SceneMoon } from './components/scenes/SceneMoon';
 import { SceneSabKuch } from './components/scenes/SceneSabKuch';
 import { SceneOne } from './components/scenes/SceneOne';
 import { SceneIntense } from './components/scenes/SceneIntense';
+import { SceneMoreExtreme } from './components/scenes/SceneMoreExtreme';
 import { SceneDistance } from './components/scenes/SceneDistance';
 import { SceneUs } from './components/scenes/SceneUs';
 import { SceneBookReader } from './components/scenes/SceneBookReader';
@@ -83,6 +84,7 @@ type SceneState =
   | 'sab_kuch'
   | 'the_one'
   | 'intense'
+  | 'more_extreme'
   | 'miss_counter'
   | 'moon'
   | 'distance'
@@ -233,6 +235,7 @@ export default function App() {
       sab_kuch: 'SABKUCH',
       the_one: 'One ',
       intense: 'theIntense',
+      more_extreme: 'theMoreExtreme',
       miss_counter: 'MissCounter ',
       moon: 'Moon ',
       distance: 'Distance',
@@ -334,6 +337,7 @@ export default function App() {
               onSabKuch={() => navigateTo('sab_kuch')}
               onOne={() => navigateTo('the_one')}
               onIntense={() => navigateTo('intense')}
+              onMoreExtreme={() => navigateTo('more_extreme')}
               onMissCounter={() => navigateTo('miss_counter')}
               onMoon={() => navigateTo('moon')}
               onDistance={() => navigateTo('distance')}
@@ -412,6 +416,12 @@ export default function App() {
         {scene === 'intense' && (
           <PageWrapper key="scene-intense">
             <SceneIntense onNext={() => navigateTo('finale')} onBack={handleGoBack} />
+          </PageWrapper>
+        )}
+
+        {scene === 'more_extreme' && (
+          <PageWrapper key="scene-more-extreme">
+            <SceneMoreExtreme onNext={() => navigateTo('finale')} onBack={handleGoBack} />
           </PageWrapper>
         )}
 
