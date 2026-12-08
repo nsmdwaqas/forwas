@@ -112,7 +112,7 @@ export function SceneOne({ onNext, onBack }: SceneOneProps) {
             </div>
 
             <div className="bg-black/55 px-3 py-1.5 rounded-full border border-white/20 text-xs text-white/95 font-mono drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-              21 Nov 2026 • 1:00 AM
+              06 Dec 2026 • 
             </div>
           </motion.div>
 
@@ -146,7 +146,11 @@ export function SceneOne({ onNext, onBack }: SceneOneProps) {
               </p>
 
               <p>
-                You asked for my word in writing — for my signature beneath a truth my heart has carried without a single shadow of doubt. So here it is, placed gently into your hands, written in the stillness of 1:00 AM and meant for every hour that will ever follow.
+                Let this letter stand as my quiet, unshakeable oath to you. In a world that shifts and rushes by, my loyalty, my prayers, my tenderness, and my entire heart belong to one woman alone. There has never been anyone before you who felt like home, and there will never be anyone after you who could ever take your place.
+              </p>
+
+              <p>
+                This is not a promise spoken lightly to win a smile in the middle of the night. It is the simplest truth of who I am when I think of my life: through every season, every quiet morning, every distance, and every tomorrow Allah writes for us, my eyes and my heart will only ever search for you.
               </p>
 
               {/* Core Highlighted Declaration */}
@@ -164,13 +168,7 @@ export function SceneOne({ onNext, onBack }: SceneOneProps) {
                 </p>
               </motion.div>
 
-              <p>
-                Let this letter stand as my quiet, unshakeable oath to you. In a world that shifts and rushes by, my loyalty, my prayers, my tenderness, and my entire heart belong to one woman alone. There has never been anyone before you who felt like home, and there will never be anyone after you who could ever take your place.
-              </p>
-
-              <p>
-                This is not a promise spoken lightly to win a smile in the middle of the night. It is the simplest truth of who I am when I think of my life: through every season, every quiet morning, every distance, and every tomorrow Allah writes for us, my eyes and my heart will only ever search for you.
-              </p>
+            
 
               <p>
                 There is no comparison, no second choice, and no corner of my future where anyone else could ever stand beside me. Every dream I build, every prayer I whisper, and every lifetime I hope for begins and ends with your name.
@@ -217,7 +215,7 @@ export function SceneOne({ onNext, onBack }: SceneOneProps) {
                   Your Husband — Forever &amp; Only Yours
                 </p>
                 <p className="text-[10px] text-white/75 font-mono mt-0.5">
-                  21 November 2026 • 1:00 AM
+                  06 December 2026 • 1:00 AM
                 </p>
               </div>
 
@@ -236,7 +234,7 @@ export function SceneOne({ onNext, onBack }: SceneOneProps) {
                   Only Shajer
                 </span>
                 <span className="text-[9px] text-rose-200 font-mono mt-0.5">
-                  21 NOV • 1 AM
+                  06 Dec • 1 AM
                 </span>
               </motion.div>
             </div>
